@@ -11,7 +11,7 @@ Effat University — Instructor: Dr. Naila Marir
 | Amira Atiah | S24109222 |
 | Ward Shakir | S24109277 |
 
-**GitHub repository:** _[link]_
+**GitHub repository:** https://github.com/anoshakanwalt/flood-mitigation-multi-agent
 **Portfolio / demo video:** _[link]_
 
 ## Problem
