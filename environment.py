@@ -99,6 +99,27 @@ EDGE_LIST = [
     ("E", "G"), ("E", "J"),
     ("H", "F"), ("H", "I"),
     ("J", "G"),
+    # Two additions needed for Storage Management's "reroute to the other
+    # basin" behaviour to be physically meaningful at all:
+    #
+    # Without either of these, the graph has two disconnected components
+    # ({A,B,C,D,F,H,I} and {E,G,J}) -- no zone could ever reach the other
+    # basin, so rerouting between F and G would be impossible by
+    # construction, not just buggy.
+    #
+    # ("I", "E"): a cross-district drainage channel between School
+    # District and Industrial Park. This is the one that actually lets a
+    # feeder zone avoid a congested basin: every zone in the
+    # {A,B,C,D,F,H,I} cluster can now reach G via H -> I -> E -> G
+    # *without* passing back through F. A direct F<->G link alone
+    # wouldn't do this -- a zone trying to avoid F would still have to
+    # route "through" F to use a basin-to-basin spillway, which defeats
+    # the point.
+    ("I", "E"),
+    # ("F", "G"): a direct overflow spillway between the two basins
+    # themselves, for when a basin needs to shed water into the other
+    # directly rather than redirecting an upstream feeder.
+    ("F", "G"),
 ]
 
 GRAPH = {}
@@ -112,6 +133,11 @@ CLOSED_EDGES = set()
 
 # Zones that overflowed with nowhere to go during the current run.
 FLOODED_ZONES = set()
+
+# Storage zones currently refusing new inflow (set by the Water Collection
+# agent each tick, based on the "basin above 90% full: refuse inflow" rule).
+# Recomputed fresh every tick -- see WaterCollectionAgent.enforce().
+REFUSED_INFLOW = set()
 
 
 def get_zone(zone_id):
@@ -193,6 +219,45 @@ def reset_zones():
     ZONES.update(copy.deepcopy(_INITIAL_ZONES))
     CLOSED_EDGES.clear()
     FLOODED_ZONES.clear()
+    REFUSED_INFLOW.clear()
+
+
+# Fraction of a zone's current water level that drains downstream each
+# tick under normal conditions -- the storm-drain network's baseline
+# throughput, as opposed to emergency overflow (below). Without this, a
+# zone only ever sent water downstream once it was already completely
+# full, which doesn't match how an actual drainage network behaves
+# (continuous base flow, plus overflow once demand exceeds capacity) and
+# meant basins barely received any water until a zone was saturated --
+# the main reason runoff-capture numbers were unrealistically low.
+BASE_DRAIN_RATE = 0.3
+
+
+def drain_zones():
+    """Each tick, every non-storage zone sends BASE_DRAIN_RATE of its
+    *current* water level downstream along its open drains_to
+    connection -- this is the network's normal throughput. Call this
+    once per tick, after rainfall is added and routes are settled, and
+    before propagate_overflow() handles anything still above capacity.
+    Respects the same open-route / refused-inflow rules as overflow."""
+    for zone_id, zone in ZONES.items():
+        if is_storage_zone(zone_id):
+            continue
+        if zone["water_level"] <= 0:
+            continue
+        target_id = zone["drains_to"][0] if zone["drains_to"] else None
+        can_flow = (
+            target_id
+            and edge_open(zone_id, target_id)
+            and target_id not in REFUSED_INFLOW
+        )
+        if can_flow:
+            amount = zone["water_level"] * BASE_DRAIN_RATE
+            zone["water_level"] -= amount
+            add_water(target_id, amount)
+        # If it can't flow, the water simply stays put for now -- it may
+        # still overflow below if that pushes it past capacity, or get
+        # replanned around next tick by Route/Drainage.
 
 
 def propagate_overflow(max_passes=10):
@@ -207,9 +272,12 @@ def propagate_overflow(max_passes=10):
     road zone that is itself now overflowing) within the same tick.
 
     If a zone's current route is blocked (the connection to its
-    drains_to target is closed) the overflow has nowhere to go this
-    tick — that zone is flooding, and we track it as such instead of
-    silently discarding or clipping the water.
+    drains_to target is closed, or that target is a storage zone
+    currently refusing inflow -- see REFUSED_INFLOW / the Water
+    Collection agent) the overflow has nowhere to go this tick --
+    that zone is flooding, and we track it as such instead of
+    silently discarding or clipping the water. That is exactly what
+    the Emergency Response agent should react to.
     """
     for _ in range(max_passes):
         any_progress = False
@@ -217,14 +285,16 @@ def propagate_overflow(max_passes=10):
             if zone["water_level"] > zone["capacity"]:
                 overflow = zone["water_level"] - zone["capacity"]
                 target_id = zone["drains_to"][0] if zone["drains_to"] else None
-                if target_id and edge_open(zone_id, target_id):
+                can_flow = (
+                    target_id
+                    and edge_open(zone_id, target_id)
+                    and target_id not in REFUSED_INFLOW
+                )
+                if can_flow:
                     zone["water_level"] = zone["capacity"]
                     add_water(target_id, overflow)
                     any_progress = True
                 else:
-                    # Nowhere to go right now (no route, or the edge is
-                    # closed) -- this is exactly what the Emergency
-                    # Response agent should react to.
                     FLOODED_ZONES.add(zone_id)
         if not any_progress:
             break

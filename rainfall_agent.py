@@ -105,6 +105,13 @@ class RainfallMonitoringAgent:
                       f"approaching capacity: "
                       f"{zone['water_level']:.1f}/{zone['capacity']}")
 
+    def forecasted_rate(self, zone_id):
+        """Current posterior mean rainfall estimate (mm/h) for a zone --
+        this is what the Storage Management agent reads to reroute
+        *before* a basin actually fills up, instead of leaving the
+        Bayesian estimate purely descriptive."""
+        return self.belief[zone_id][0]
+
     def mae_report(self):
         """How much closer the Bayesian posterior tracks the true rainfall
         rate than the raw noisy sensor readings do -- lower is better."""

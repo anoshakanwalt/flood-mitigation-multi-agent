@@ -1,0 +1,9 @@
+# This project uses only the Python standard library (math, random,
+# heapq, collections, contextlib, io, statistics, copy, time) -- no
+# third-party packages are required.
+#
+# Tested with Python 3.9+.
+#
+# If your course submission template requires a requirements.txt file
+# to exist even when empty, this file satisfies that while documenting
+# why it has no entries.
