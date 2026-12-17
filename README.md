@@ -3,13 +3,13 @@
 CS3081 Artificial Intelligence — Course Project
 Effat University — Instructor: Dr. Naila Marir
 
-**Group:** _[Group number]_ · **Section:** _[Section]_
+**Section:** 2
 
 | Name | Student ID |
 |---|---|
-| Anosha Kanwal | _[ID]_ |
-| Amira Atiah | _[ID]_ |
-| Ward Shakir | _[ID]_ |
+| Anosha Kanwal | S24109479 |
+| Amira Atiah | S24109222 |
+| Ward Shakir | S24109277 |
 
 **GitHub repository:** _[link]_
 **Portfolio / demo video:** _[link]_
