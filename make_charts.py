@@ -1,9 +1,10 @@
 """
 make_charts.py -- generates the two PNGs used in the slides/video:
 
-  flood_results_chart.png  -- avg. flooded zones over time at 30 mm/h
-                               (baseline vs. MAS, 30 trials), showing the
-                               effect of the tick-8 road closure.
+  flood_results_chart.png  -- single representative trial at 30 mm/h:
+                               the Hospital Access Road's water level,
+                               baseline vs. MAS, showing the effect of
+                               the tick-8 road closure.
   flood_summary_chart.png  -- flooded zones and runoff capture across all
                                three tested intensities (10/30/60 mm/h).
 
@@ -32,10 +33,14 @@ from emergency_response_agent import EmergencyResponseAgent
 from evaluation import NUM_TICKS, TRIALS, CLOSURE_TICK, run_comparison
 
 
-def _run_tracked(mode, mm_per_hour, seed):
-    """One trial, returning the flooded-zone count at every tick (used
-    for the time-series chart; evaluation.py itself only needs the final
-    count, so it doesn't track this)."""
+def _run_tracked_level(mode, mm_per_hour, seed, zone_id="B"):
+    """One trial, returning `zone_id`'s water level at every tick. Used
+    for the single-trial causal time-series chart below -- unlike the
+    averaged flooded-zone-count series we used originally, a water
+    level is a continuous quantity that stays meaningful for one
+    representative run, so it doesn't need to be averaged (and
+    averaging a binary per-trial flood outcome across many runs is
+    exactly what made the first version of this chart hard to read)."""
     random.seed(seed)
     env.reset_zones()
     rainfall = RainfallMonitoringAgent(dropout_prob=0.2)
@@ -45,7 +50,7 @@ def _run_tracked(mode, mm_per_hour, seed):
     storage = StorageManagementAgent(reroute_threshold=0.75)
     emergency = EmergencyResponseAgent()
 
-    flooded_counts = []
+    levels = []
     for tick in range(1, NUM_TICKS + 1):
         if mode == "mas":
             water_collection.enforce()
@@ -61,35 +66,44 @@ def _run_tracked(mode, mm_per_hour, seed):
         else:
             env.drain_zones()
             env.propagate_overflow()
-        flooded_counts.append(len(env.FLOODED_ZONES))
-    return flooded_counts
+        levels.append(env.ZONES[zone_id]["water_level"])
+    return levels
 
 
-def make_timeseries_chart(mm_per_hour=30, trials=TRIALS, out="flood_results_chart.png"):
-    avg_b = [0.0] * NUM_TICKS
-    avg_m = [0.0] * NUM_TICKS
-    for i in range(trials):
-        with contextlib.redirect_stdout(io.StringIO()):
-            fb = _run_tracked("baseline", mm_per_hour, seed=1000 + i)
-            fm = _run_tracked("mas", mm_per_hour, seed=1000 + i)
-        for t in range(NUM_TICKS):
-            avg_b[t] += fb[t]
-            avg_m[t] += fm[t]
-    avg_b = [x / trials for x in avg_b]
-    avg_m = [x / trials for x in avg_m]
+def make_timeseries_chart(mm_per_hour=30, seed=1000, zone_id="B",
+                           out="flood_results_chart.png"):
+    """Single representative trial: Hospital Access Road (Zone B) water
+    level over time, baseline vs. MAS, around the tick-8 closure of its
+    direct route to the Central Storage Basin. Seed 1000 is the first
+    trial of the standard 30-trial run (seeds 1000..1029 used
+    throughout evaluation.py), so this is not cherry-picked -- it's
+    simply trial #1, and its shape (baseline climbs past capacity and
+    keeps rising; MAS stays flat and safe) matches the 30-trial
+    aggregate reported in the README and report."""
+    zone_name = env.ZONES[zone_id]["name"]
+    capacity = env.ZONES[zone_id]["capacity"]
+    with contextlib.redirect_stdout(io.StringIO()):
+        levels_b = _run_tracked_level("baseline", mm_per_hour, seed, zone_id)
+        levels_m = _run_tracked_level("mas", mm_per_hour, seed, zone_id)
 
     ticks = list(range(1, NUM_TICKS + 1))
     fig, ax = plt.subplots(figsize=(7, 4.5))
-    ax.step(ticks, avg_b, where="post", color="#888888", linewidth=2.5,
+    ax.plot(ticks, levels_b, color="#d62728", linewidth=2.5,
             label="Baseline (no coordination)")
-    ax.step(ticks, avg_m, where="post", color="#1f77b4", linewidth=2.5,
+    ax.plot(ticks, levels_m, color="#1f77b4", linewidth=2.5,
             label="Multi-Agent System")
-    ax.axvline(CLOSURE_TICK, color="red", linestyle=":", alpha=0.6)
-    ax.text(CLOSURE_TICK + 0.2, max(avg_b) * 0.9, "road closure", color="red", fontsize=9)
+    ax.axhline(capacity, color="#888888", linestyle="--", linewidth=1.5,
+               label=f"{zone_name} capacity ({capacity})")
+    ax.axvline(CLOSURE_TICK, color="black", linestyle=":", alpha=0.6)
+    ax.text(CLOSURE_TICK + 0.3, capacity * 1.2, "route closes", fontsize=9,
+            rotation=90, va="bottom")
     ax.set_xlabel("Tick (10 min each)")
-    ax.set_ylabel("Avg. number of flooded zones")
-    ax.set_title(f"Flooded zones over time — {mm_per_hour} mm/h storm, {trials} trials")
-    ax.legend(fontsize=10)
+    ax.set_ylabel(f"{zone_name} water level")
+    ax.set_title(
+        f"What happens to the hospital access road after its route closes\n"
+        f"({mm_per_hour} mm/h storm, one representative run)"
+    )
+    ax.legend(fontsize=9, loc="upper left")
     plt.tight_layout()
     plt.savefig(out, dpi=150)
     plt.close(fig)
