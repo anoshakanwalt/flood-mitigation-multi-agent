@@ -1,9 +1,13 @@
-# This project uses only the Python standard library (math, random,
-# heapq, collections, contextlib, io, statistics, copy, time) -- no
-# third-party packages are required.
+# The agents and simulation (environment.py, rainfall_agent.py,
+# route_agent.py, storage_agent.py, water_collection_agent.py,
+# emergency_response_agent.py, simulation.py, evaluation.py) use only
+# the Python standard library (math, random, heapq, collections,
+# contextlib, io, statistics, copy, time) -- no third-party packages
+# are required to run the actual multi-agent system.
+#
+# matplotlib is required only for make_charts.py, which regenerates the
+# two result charts used in the slides/video. It is not needed to run
+# or evaluate the agents themselves.
+matplotlib
 #
 # Tested with Python 3.9+.
-#
-# If your course submission template requires a requirements.txt file
-# to exist even when empty, this file satisfies that while documenting
-# why it has no entries.
