@@ -6,8 +6,8 @@ Section: 2
 
 ## Links
 
-- GitHub: [paste link]
-- Video (5 minutes maximum): [link]
+- GitHub: https://github.com/anoshakanwalt/flood-mitigation-multi-agent
+- Video: [link]
 
 ## About the project
 
