@@ -1,28 +1,75 @@
-# Multi-Agent Flood Mitigation System
+# Multi-Agent Flood Mitigation
 
-CS3081 Artificial Intelligence — Course Project
-Effat University — Instructor: Dr. Naila Marir
+CS3081 Artificial Intelligence, Effat College of Engineering, Fall 2026
+Instructor: Dr Naila Marir
+Section: 2
 
-**Section:** 2
+## Links
 
-| Name | Student ID |
-|---|---|
-| Anosha Kanwal | S24109479 |
-| Amira Atiah | S24109222 |
-| Ward Shakir | S24109277 |
+- GitHub: [paste link]
+- Video (5 minutes maximum): [link]
 
-**GitHub repository:** https://github.com/anoshakanwalt/flood-mitigation-multi-agent
-
-**Portfolio / demo video:** _[link]_
-
-## Problem
+## About the project
 
 A multi-agent system that simulates flood mitigation for a flash-flood-prone
-city (modeled on Jeddah), where independent agents monitor rainfall, manage
-drainage routing, and coordinate storage-basin capacity to reduce flooded
-area and protect critical infrastructure (the hospital access road) during
-a storm. Full problem statement and objectives are in the accompanying
-report.
+city modeled on Jeddah. Independent agents monitor rainfall under noisy
+sensors, route drainage, and manage storage-basin capacity to reduce flooded
+area while keeping one critical route — the Hospital Access Road — safe. The
+agents use Bayesian inference (rainfall belief updating), A* search
+(risk-weighted drainage routing), and rule-based coordination — no machine
+learning or deep learning is used anywhere in this project.
+
+## How to install
+
+```bash
+pip install -r requirements.txt
+```
+
+The core agents and simulation use only the Python standard library.
+`matplotlib` is only needed to regenerate the result charts
+(`make_charts.py`) — not to run or evaluate the agents themselves. Tested
+with Python 3.9+.
+
+## How to run the demo
+
+```bash
+python3 simulation.py
+```
+
+You should see: a tick-by-tick printout of a 35 mm/h, 20-tick storm with a
+road closure at tick 8 — each zone's rainfall belief updating despite noisy,
+sometimes-missing sensor readings, the Route/Drainage agent rerouting around
+the closure the same tick it happens, and a final summary table of every
+zone's water level, status, replan success rate, and whether the Hospital
+Access Road ever flooded.
+
+For the full evaluation behind the report's numbers (MAS vs. baseline at
+10/30/60 mm/h, 30 trials each, plus a randomized fault-injection test), run:
+
+```bash
+python3 evaluation.py
+```
+
+Each agent file can also be run on its own (`python3 route_agent.py`, etc.)
+for a small standalone demo of just that agent.
+
+## Libraries
+
+- Standard library only for the agents and simulation (`math`, `random`,
+  `heapq`, `collections`, `contextlib`, `io`, `statistics`, `copy`, `time`)
+- `matplotlib` — only for regenerating the result charts in `make_charts.py`
+
+All listed in `requirements.txt`.
+
+## Team
+
+| Name | Student ID | What she or he did |
+|---|---|---|
+| Anosha Kanwal | S24109479 | Part of the code, report, poster, architecture diagram |
+| Amira Atiah | S24109222 | Part of the code, video, literature review |
+| Ward Shakir | S24109277 | Part of the code, project description, presentation |
+
+---
 
 ## Architecture: 5 agents, 3 AI techniques, one shared environment
 
@@ -51,20 +98,6 @@ Earlier, water only ever left a zone once that zone was already
 completely full, which isn't how a real storm-drain network behaves
 and was the main reason runoff-capture numbers were unrealistically
 low (see Results).
-
-## Running it
-
-```bash
-python3 simulation.py      # one dramatic run: 35mm/h storm, a road closure
-                            # at tick 8, printed tick-by-tick -- the basis
-                            # for the submission demo video
-python3 evaluation.py      # the report's actual numbers: MAS vs. baseline
-                            # at 10/30/60 mm/h (30 trials each), plus a
-                            # 30-run randomized fault-injection evaluation
-```
-
-Each agent file can also be run on its own (`python3 route_agent.py`, etc.)
-for a small standalone demo of just that agent.
 
 ## Results (from `evaluation.py`, 30 trials per scenario)
 
